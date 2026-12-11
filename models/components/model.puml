@@ -1,0 +1,104 @@
+@startuml
+left to right direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+
+actor "Користувач (Браузер)" as User
+actor "Зовнішній бот" as BotClient
+
+package "Cloudflare (Зовнішня інтеграція)" {
+  [CDN фронтенду\n(UI / Браузерний інтерфейс)] as CF_CDN
+  [Реверс-проксі / Тунель\n(клієнтський інтерфейс)] as CF_Proxy_In
+}
+
+package "Месенджер" {
+  ' Out-port на межі Месенджера
+  portout "Cloudflare Tunnel\n(out-port)" as TunnelOut
+
+  package "Бекенд" {
+    [Тунельний агент Cloudflare] as TunnelAgent
+
+    package "Користувачі" {
+      [Контролери користувачів] as UsersCtrl
+      [Сервіси користувачів] as UsersSvc
+      [БД репозиторій користувачів] as UsersRepo
+      UsersCtrl --> UsersSvc
+      UsersSvc --> UsersRepo
+    }
+
+    package "Автентифікація / Авторизація" {
+      [Контролери auth користувачів] as AuthUsersCtrl
+      [Сервіси auth користувачів] as AuthUsersSvc
+      [Контролер auth бота] as AuthBotCtrl
+      [Сервіс auth бота] as AuthBotSvc
+      AuthUsersCtrl --> AuthUsersSvc
+      AuthBotCtrl --> AuthBotSvc
+    }
+
+    package "Повідомлення" {
+      [Контролери повідомлень] as MsgCtrl
+      [Сервіси повідомлень] as MsgSvc
+      [БД репозиторій повідомлень] as MsgRepo
+      MsgCtrl --> MsgSvc
+      MsgSvc --> MsgRepo
+    }
+
+    package "Спільноти / Учасники" {
+      [Контролери спільнот] as CommCtrl
+      [Сервіси спільнот] as CommSvc
+      [БД репозиторій спільнот] as CommRepo
+      CommCtrl --> CommSvc
+      CommSvc --> CommRepo
+    }
+
+    package "Боти" {
+      [Контролер ботів] as BotsCtrl
+      [Сервіс ботів] as BotsSvc
+      BotsCtrl --> BotsSvc
+    }
+  }
+
+  package "Дані" {
+    database "База даних" as DB
+  }
+}
+
+' === Зовнішні взаємодії ===
+User --> CF_CDN : тільки Web UI
+
+' Web UI використовує Cloudflare лише через тунелювання
+CF_CDN --> CF_Proxy_In : внутрішній запит UI
+
+' Боти йдуть через клієнтський інтерфейс Cloudflare
+BotClient --> CF_Proxy_In : API для ботів
+
+' Клієнтський інтерфейс Cloudflare → out-port на межі Месенджера
+CF_Proxy_In --> TunnelOut : захищений тунель
+
+' Out-port на межі Месенджера → Агент
+TunnelOut --> TunnelAgent
+
+' Агент розподіляє запити всередині бекенду
+TunnelAgent --> UsersCtrl
+TunnelAgent --> AuthUsersCtrl
+TunnelAgent --> AuthBotCtrl
+TunnelAgent --> MsgCtrl
+TunnelAgent --> CommCtrl
+TunnelAgent --> BotsCtrl
+
+' Залежності між модулями бекенду
+UsersSvc ..> AuthUsersSvc : залежний від авторизації
+AuthUsersSvc ..> UsersSvc : залежний від користувачів
+AuthBotSvc ..> CommSvc : залежний від спільноти
+MsgSvc ..> AuthUsersSvc : залежний від авторизації
+CommSvc ..> AuthUsersSvc : залежний від авторизації
+BotsSvc ..> CommSvc : залежний від спільноти
+BotsSvc ..> MsgSvc : залежний від повідомлень
+BotsSvc ..> AuthBotSvc : залежний від авторизації
+
+' Доступ до БД
+UsersRepo --> DB
+MsgRepo --> DB
+CommRepo --> DB
+
+@enduml
