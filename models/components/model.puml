@@ -7,13 +7,11 @@ actor "Користувач (Браузер)" as User
 actor "Зовнішній бот" as BotClient
 
 package "Cloudflare (Зовнішня інтеграція)" {
-  portout "Cloudflare CDN\n(in-port)" as CFCDNIn
-  portout "Cloudflare Client Proxy\n(in-port)" as CFClientProxyIn
-  portout "Cloudflare Bot Proxy\n(in-port)" as CFAgentProxyIn
+  portin "Cloudflare Client Proxy\n(in-port)" as CFClientProxyIn
+  portin "Cloudflare Bot Proxy\n(in-port)" as CFAgentProxyIn
 
-  [CDN фронтенду\n(UI / Браузерний інтерфейс)] as CF_CDN
+  [Web UI] as CF_CDN
   [Реверс-проксі / Тунель\n(клієнтський інтерфейс)] as CF_Proxy_In
-  CFCDNIn --> CF_CDN
   CFAgentProxyIn --> CF_Proxy_In
   CFClientProxyIn --> CF_Proxy_In
 }
@@ -76,7 +74,7 @@ package "Месенджер" {
 }
 
 ' === Зовнішні взаємодії ===
-User --> CFCDNIn : тільки Web UI
+User --> CF_CDN : тільки Web UI
 
 ' Web UI використовує Cloudflare лише через тунелювання
 CF_CDN --> ICFProxyClientIn : внутрішній запит UI
