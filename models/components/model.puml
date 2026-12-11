@@ -7,9 +7,19 @@ actor "Користувач (Браузер)" as User
 actor "Зовнішній бот" as BotClient
 
 package "Cloudflare (Зовнішня інтеграція)" {
+  portout "Cloudflare CDN\n(in-port)" as CFCDNIn
+  portout "Cloudflare Client Proxy\n(in-port)" as CFClientProxyIn
+  portout "Cloudflare Bot Proxy\n(in-port)" as CFAgentProxyIn
+
   [CDN фронтенду\n(UI / Браузерний інтерфейс)] as CF_CDN
   [Реверс-проксі / Тунель\n(клієнтський інтерфейс)] as CF_Proxy_In
+  CFCDNIn --> CF_CDN
+  CFAgentProxyIn --> CF_Proxy_In
+  CFClientProxyIn --> CF_Proxy_In
 }
+CFAgentProxyIn -() ICFProxyAgentIn
+CFClientProxyIn -() ICFProxyClientIn
+CFClientProxyIn -() ICFProxyBotIn
 
 package "Месенджер" {
   ' Out-port на межі Месенджера
@@ -17,6 +27,7 @@ package "Месенджер" {
   [Тунельний агент Cloudflare] as TunnelAgent
 
   package "Бекенд" {
+    portout "Backend\n(in-port)" as BackendIn
 
     package "Користувачі" {
       [Контролери користувачів] as UsersCtrl
@@ -57,6 +68,7 @@ package "Месенджер" {
       BotsCtrl --> BotsSvc
     }
   }
+  BackendIn -() IBackend
 
   package "Дані" {
     database "База даних" as DB
@@ -64,27 +76,28 @@ package "Месенджер" {
 }
 
 ' === Зовнішні взаємодії ===
-User --> CF_CDN : тільки Web UI
+User --> CFCDNIn : тільки Web UI
 
 ' Web UI використовує Cloudflare лише через тунелювання
-CF_CDN --> CF_Proxy_In : внутрішній запит UI
+CF_CDN --> ICFProxyClientIn : внутрішній запит UI
 
 ' Боти йдуть через клієнтський інтерфейс Cloudflare
-BotClient --> CF_Proxy_In : API для ботів
+BotClient --> ICFProxyBotIn : API для ботів
 
 ' Клієнтський інтерфейс Cloudflare → out-port на межі Месенджера
-CF_Proxy_In --> TunnelOut : захищений тунель
+TunnelOut --> ICFProxyAgentIn : захищений тунель
 
 ' Out-port на межі Месенджера → Агент
-TunnelOut --> TunnelAgent
+TunnelAgent --> TunnelOut
 
 ' Агент розподіляє запити всередині бекенду
-TunnelAgent --> UsersCtrl
-TunnelAgent --> AuthUsersCtrl
-TunnelAgent --> AuthBotCtrl
-TunnelAgent --> MsgCtrl
-TunnelAgent --> CommCtrl
-TunnelAgent --> BotsCtrl
+BackendIn --> UsersCtrl
+BackendIn --> AuthUsersCtrl
+BackendIn --> AuthBotCtrl
+BackendIn --> MsgCtrl
+BackendIn --> CommCtrl
+BackendIn --> BotsCtrl
+TunnelAgent --> IBackend
 
 ' Залежності між модулями бекенду
 UsersSvc ..> AuthUsersSvc : залежний від авторизації
