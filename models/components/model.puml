@@ -14,9 +14,9 @@ package "Cloudflare (Зовнішня інтеграція)" {
 package "Месенджер" {
   ' Out-port на межі Месенджера
   portout "Cloudflare Tunnel\n(out-port)" as TunnelOut
+  [Тунельний агент Cloudflare] as TunnelAgent
 
   package "Бекенд" {
-    [Тунельний агент Cloudflare] as TunnelAgent
 
     package "Користувачі" {
       [Контролери користувачів] as UsersCtrl
